@@ -19,14 +19,16 @@
             </div>
         </div>
         <div class="countdown-card festival-state-card" data-phase="{{ festival_phase }}" data-start="{{ festival_start }}" data-end="{{ festival_end }}">
-            <div class="countdown-title">{% if festival_phase == 'countdown' %}⏳ زمان آغاز جشنواره{% elif festival_phase == 'festival' %}🎉 جشنواره در حال برگزاری است{% else %}🏆 نتایج جشنواره{% endif %}</div>
-            <div class="countdown" id="countdown" data-target="1405-10-01T00:00:00+03:30">
+            <div class="countdown-title">{% if festival_phase == 'countdown' %}⏳ تا آغاز نمایشگاه و پایان مهلت ارسال{% elif festival_phase == 'festival' %}🎉 گالری آثار در ملکشاهی در حال برگزاری است{% else %}🏆 نتایج جشنواره{% endif %}</div>
+            {% if festival_phase != 'winners' %}
+            <div class="countdown" id="countdown" data-target="{{ (festival_end if festival_phase == 'festival' else festival_start) }}T00:00:00+03:30">
                 <div><strong id="days">--</strong><span>روز</span></div>
                 <div><strong id="hours">--</strong><span>ساعت</span></div>
                 <div><strong id="minutes">--</strong><span>دقیقه</span></div>
                 <div><strong id="seconds">--</strong><span>ثانیه</span></div>
             </div>
-            <div class="countdown-date">{% if festival_phase == 'countdown' %}آغاز: ۱ دی ۱۴۰۵{% elif festival_phase == 'festival' %}از {{ festival_start }} تا {{ festival_end }}{% else %}برگزیدگان در دسترس هستند{% endif %}</div>
+            {% endif %}
+            <div class="countdown-date">{% if festival_phase == 'countdown' %}آغاز گالری و مهلت نهایی ارسال اثر: {{ festival_start_jalali }}{% elif festival_phase == 'festival' %}از {{ festival_start_jalali }} تا {{ festival_end_jalali }}{% else %}برگزیدگان در دسترس هستند{% endif %}</div>
         </div>
     </div>
 </section>
@@ -125,6 +127,83 @@
     </div>
 </section>
 {% endif %}
+
+<section class="section" id="festival-news" aria-labelledby="news-title">
+    <div class="container">
+        <div class="section-heading">
+            <div>
+                <span class="eyebrow">اخبار و زمان‌بندی</span>
+                <h2 id="news-title">اخبار و اطلاعیه‌های جشنواره</h2>
+            </div>
+            <a href="/festival" class="text-link">جزئیات بیشتر ←</a>
+        </div>
+        {% if news_items %}
+        <div class="news-grid">
+            {% for item in news_items %}
+            <article class="news-card {% if item.is_pinned %}news-card-pinned{% endif %}">
+                <div class="news-card-top">
+                    <span class="news-badge">{{ item.badge }}</span>
+                    {% if item.event_date_text %}<span class="news-date">📅 {{ item.event_date_text }}</span>{% endif %}
+                </div>
+                <h3>{{ item.title }}</h3>
+                {% if item.summary %}<p class="news-summary">{{ item.summary }}</p>{% endif %}
+                {% if item.content and item.content != item.summary %}
+                <details class="news-details">
+                    <summary>مطالعه متن کامل اطلاعیه</summary>
+                    <p>{{ item.content }}</p>
+                </details>
+                {% endif %}
+                {% if item.location %}<div class="news-location">📍 {{ item.location }}</div>{% endif %}
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state"><div>📰</div><h2>به‌زودی اخبار جدید منتشر می‌شود</h2><p>اطلاعیه‌های گالری و مراسم اختتامیه در این بخش قرار می‌گیرد.</p></div>
+        {% endif %}
+    </div>
+</section>
+
+<section class="section section-soft" id="sample-works" aria-labelledby="samples-title">
+    <div class="container">
+        <div class="section-heading">
+            <div>
+                <span class="eyebrow">نگارخانه شرکت‌کنندگان</span>
+                <h2 id="samples-title">نمونه آثار ارسالی کاربران</h2>
+            </div>
+            <a href="/submit" class="text-link">ارسال اثر شما ←</a>
+        </div>
+        {% if sample_works %}
+        {% if sample_categories|length > 1 %}
+        <div class="sample-filters" role="tablist" aria-label="فیلتر محورهای نمونه آثار">
+            <button type="button" class="sample-filter-btn active" data-sample-filter="all">همه آثار ({{ sample_works|length }})</button>
+            {% for cat in sample_categories %}
+            <button type="button" class="sample-filter-btn" data-sample-filter="{{ cat.slug }}">{{ cat.icon }} {{ cat.title }}</button>
+            {% endfor %}
+        </div>
+        {% endif %}
+        <div class="sample-grid">
+            {% for work in sample_works %}
+            <article class="sample-card gallery-item" tabindex="0" data-sample-category="{{ work.category_slug }}" data-gallery-src="{{ work.file_path }}" data-gallery-title="{{ work.title }}" data-gallery-subtitle="{{ work.category_title }} — اثر {{ work.full_name }}">
+                <button class="poster-open" type="button" aria-label="بزرگ‌نمایی {{ work.title }}">⛶</button>
+                <img src="{{ work.file_path }}" alt="{{ work.title }}" loading="lazy">
+                <div class="sample-caption">
+                    <span class="sample-badge">{{ work.category_icon }} {{ work.category_title }}</span>
+                    <strong>{{ work.title }}</strong>
+                    <span class="sample-author">اثر: {{ work.full_name }}</span>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div>🎨</div>
+            <h2>هنوز نمونه تصویری منتشر نشده است</h2>
+            <p>تصاویر، نقاشی‌ها و طرح‌های تأییدشده شرکت‌کنندگان به‌عنوان نمونه در این گالری نمایش داده می‌شوند.</p>
+            <a href="/submit" class="btn btn-primary">ارسال اولین اثر</a>
+        </div>
+        {% endif %}
+    </div>
+</section>
 
 <section class="section" id="categories">
     <div class="container">

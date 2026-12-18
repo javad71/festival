@@ -25,15 +25,18 @@ app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 app.state.templates = Jinja2Templates(directory=BASE_DIR / "templates")
 Base.metadata.create_all(bind=engine)
 
-# Lightweight schema migration for projects that already have festival.db.
-def _ensure_winner_source_column():
+# Lightweight schema migration for projects that already have festival.db or existing tables.
+def _ensure_schema_columns():
     inspector = inspect(engine)
-    columns = {column["name"] for column in inspector.get_columns("winners")}
-    if "source_submission_id" not in columns:
-        with engine.begin() as conn:
+    winner_columns = {column["name"] for column in inspector.get_columns("winners")}
+    submission_columns = {column["name"] for column in inspector.get_columns("submissions")}
+    with engine.begin() as conn:
+        if "source_submission_id" not in winner_columns:
             conn.execute(text("ALTER TABLE winners ADD COLUMN source_submission_id INTEGER"))
+        if "show_in_gallery" not in submission_columns:
+            conn.execute(text("ALTER TABLE submissions ADD COLUMN show_in_gallery BOOLEAN NOT NULL DEFAULT TRUE"))
 
-_ensure_winner_source_column()
+_ensure_schema_columns()
 
 with SessionLocal() as db:
     seed_database(db)

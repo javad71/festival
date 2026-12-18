@@ -39,3 +39,15 @@
     .mini-heading{align-items:flex-start;flex-direction:column;gap:3px}
     .hero-proof{font-size:11px}
 }
+@media(max-width:1050px){
+    .sample-grid{grid-template-columns:repeat(2,1fr)}
+    .jury-podium,.referee-chips{grid-template-columns:1fr 1fr}
+}
+@media(max-width:800px){
+    .news-grid,.jury-podium,.referee-chips{grid-template-columns:1fr}
+    .referee-add-form,.news-admin-form{grid-template-columns:1fr}
+    .news-admin-form .news-span-2,.news-edit-form label:nth-child(5),.news-edit-form label:nth-child(6){grid-column:auto}
+}
+@media(max-width:540px){
+    .sample-grid{grid-template-columns:1fr}
+}

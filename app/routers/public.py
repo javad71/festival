@@ -1,11 +1,12 @@
+from pathlib import Path
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 import jdatetime
-from ..config import APP_NAME, WINNERS_VISIBLE_BEFORE_END
+from ..config import APP_NAME, WINNERS_VISIBLE_BEFORE_END, IMAGE_EXTENSIONS
 from ..database import get_db
-from ..models import Category, Poster, Prize, ParticipantGroup, SocialLink, Winner, Submission
+from ..models import Category, Poster, Prize, ParticipantGroup, SocialLink, Winner, Submission, NewsItem
 from ..services.festival import festival_context
 
 router = APIRouter()
@@ -64,6 +65,39 @@ def common_context(db: Session, request: Request) -> dict:
     else:
         context["winners"] = []
     context["winners_visible_before_end"] = WINNERS_VISIBLE_BEFORE_END
+
+    categories_by_slug = {c.slug: c for c in context["categories"]}
+    gallery_exts = IMAGE_EXTENSIONS | {".gif"}
+    approved_gallery_rows = db.scalars(
+        select(Submission)
+        .where(Submission.status == "approved", Submission.show_in_gallery.is_(True))
+        .order_by(Submission.id.desc())
+    ).all()
+    sample_works = []
+    sample_slugs = set()
+    for sub in approved_gallery_rows:
+        ext = Path(sub.file_path or "").suffix.lower()
+        if ext not in gallery_exts:
+            continue
+        cat = categories_by_slug.get(sub.category_slug)
+        sample_slugs.add(sub.category_slug)
+        sample_works.append({
+            "id": sub.id,
+            "title": sub.title,
+            "full_name": sub.full_name,
+            "category_slug": sub.category_slug,
+            "category_title": cat.title if cat else sub.category_slug,
+            "category_icon": cat.icon if cat else "🎨",
+            "description": sub.description or "",
+            "file_path": sub.file_path,
+        })
+    context["sample_works"] = sample_works
+    context["sample_categories"] = [c for c in context["categories"] if c.slug in sample_slugs]
+    context["news_items"] = db.scalars(
+        select(NewsItem)
+        .where(NewsItem.published.is_(True))
+        .order_by(NewsItem.is_pinned.desc(), NewsItem.id.desc())
+    ).all()
     return context
 
 @router.get("/", response_class=HTMLResponse)

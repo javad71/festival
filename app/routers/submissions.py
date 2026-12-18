@@ -22,7 +22,7 @@ async def create_submission(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
-    if festival_phase() == "winners":
+    if festival_phase() != "countdown":
         raise HTTPException(400, "مهلت ارسال آثار به پایان رسیده است.")
 
     if rules_accepted.lower() not in {"true", "1", "on", "yes"}:

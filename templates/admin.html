@@ -2,29 +2,231 @@
 {% block title %}داشبورد مدیریت | جشنواره{% endblock %}
 
 {% block content %}
-<section class="page-hero admin-hero"><div class="container"><div class="admin-topline"><div><span class="eyebrow">مدیریت جشنواره</span><h1>داشبورد کنترل</h1><p>بررسی آثار، جستجو، آمار و مدیریت برگزیدگان.</p></div><form method="post" action="/admin/logout"><button class="btn btn-ghost" type="submit">خروج</button></form></div></div></section>
+<section class="page-hero admin-hero"><div class="container"><div class="admin-topline"><div><span class="eyebrow">مدیریت جشنواره</span><h1>داشبورد کنترل</h1><p>بررسی آثار، گالری نمونه، داوری و امتیازدهی، اخبار و مدیریت برگزیدگان.</p></div><form method="post" action="/admin/logout"><button class="btn btn-ghost" type="submit">خروج</button></form></div></div></section>
 <section class="section"><div class="container">
 <div class="admin-stats">
-<div><strong>{{ stats.total }}</strong><span>کل آثار</span></div><div><strong>{{ stats.pending }}</strong><span>در انتظار بررسی</span></div><div><strong>{{ stats.approved }}</strong><span>تأیید شده</span></div><div><strong>{{ stats.rejected }}</strong><span>رد شده</span></div><div><strong>{{ stats.winners }}</strong><span>برگزیده</span></div>
+<div><strong>{{ stats.total }}</strong><span>کل آثار</span></div><div><strong>{{ stats.pending }}</strong><span>در انتظار بررسی</span></div><div><strong>{{ stats.approved }}</strong><span>تأیید شده</span></div><div><strong>{{ stats.referees }}</strong><span>داور فعال</span></div><div><strong>{{ stats.winners }}</strong><span>برگزیده</span></div>
 </div>
 
-<div class="admin-panel">
-<div class="section-heading"><div><span class="eyebrow">مدیریت آثار</span><h2>جستجو و فیلتر</h2></div></div>
+<div class="admin-quick-nav">
+<a href="#submissions-section" class="mini-btn">📂 مدیریت آثار</a>
+<a href="#jury-section" class="mini-btn">⚖️ داوری و ۳ اثر برتر</a>
+<a href="#news-section" class="mini-btn">📰 اخبار جشنواره ({{ stats.news }})</a>
+<a href="#winners-section" class="mini-btn">🏆 برگزیدگان</a>
+</div>
+
+<div class="admin-panel" id="submissions-section">
+<div class="section-heading"><div><span class="eyebrow">مدیریت آثار</span><h2>جستجو، بررسی و نمایش در گالری نمونه</h2><p class="muted">تعداد آثار تصویری تأییدشده و فعال در گالری صفحه اصلی: <strong>{{ stats.gallery_samples }}</strong></p></div></div>
 <form class="admin-filters" method="get" action="/admin">
 <input name="q" value="{{ q }}" placeholder="نام، تلفن، عنوان یا نام فایل...">
 <select name="status"><option value="all" {% if status == 'all' %}selected{% endif %}>همه وضعیت‌ها</option><option value="pending" {% if status == 'pending' %}selected{% endif %}>در انتظار</option><option value="approved" {% if status == 'approved' %}selected{% endif %}>تأیید</option><option value="rejected" {% if status == 'rejected' %}selected{% endif %}>رد</option></select>
 <select name="category"><option value="all">همه محورها</option>{% for c in categories %}<option value="{{ c.slug }}" {% if category == c.slug %}selected{% endif %}>{{ c.title }}</option>{% endfor %}</select>
 <button class="btn btn-primary" type="submit">جستجو</button><a class="btn btn-ghost" href="/admin">پاک کردن</a>
 </form>
-<div class="table-wrap"><table><thead><tr><th>شناسه</th><th>شرکت‌کننده</th><th>محور</th><th>عنوان</th><th>تاریخ</th><th>وضعیت</th><th>فایل</th></tr></thead><tbody>
-{% for item in submissions %}<tr>
-<td>#{{ item.id }}</td><td><strong>{{ item.full_name }}</strong><small>{{ item.phone }}</small></td><td>{{ item.category_slug }}</td><td>{{ item.title }}</td><td>{{ item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at else '-' }}</td>
+<div class="table-wrap"><table><thead><tr><th>شناسه</th><th>شرکت‌کننده</th><th>محور</th><th>عنوان</th><th>تاریخ</th><th>وضعیت</th><th>نمونه گالری</th><th>فایل</th></tr></thead><tbody>
+{% for item in submissions %}
+{% set ext = '.' + item.file_path.rsplit('.', 1)[-1].lower() if '.' in item.file_path else '' %}
+<tr>
+<td>#{{ item.id }}</td>
+<td><strong>{{ item.full_name }}</strong><small>{{ item.phone }}</small></td>
+<td>{{ categories_by_slug[item.category_slug].title if item.category_slug in categories_by_slug else item.category_slug }}</td>
+<td>{{ item.title }}</td>
+<td>{{ item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at else '-' }}</td>
 <td><form method="post" action="/admin/submissions/{{ item.id }}/status"><input type="hidden" name="csrf" value="{{ csrf_token }}"><select name="status" onchange="this.form.submit()"><option value="pending" {% if item.status == 'pending' %}selected{% endif %}>در انتظار</option><option value="approved" {% if item.status == 'approved' %}selected{% endif %}>تأیید</option><option value="rejected" {% if item.status == 'rejected' %}selected{% endif %}>رد</option></select></form></td>
+<td>
+{% if ext in image_extensions %}
+<form method="post" action="/admin/submissions/{{ item.id }}/toggle-gallery">
+<input type="hidden" name="csrf" value="{{ csrf_token }}">
+<small class="{% if item.show_in_gallery %}gallery-status-on{% else %}muted{% endif %}">{{ 'وضعیت: فعال در گالری' if item.show_in_gallery else 'وضعیت: مخفی از گالری' }}</small>
+<button class="mini-btn {% if item.show_in_gallery %}gallery-on{% endif %}" type="submit">{{ 'مخفی کردن از گالری' if item.show_in_gallery else 'نمایش در گالری' }}</button>
+</form>
+{% else %}
+<span class="muted">غیرتصویری</span>
+{% endif %}
+</td>
 <td><a class="table-link" href="{{ item.file_path }}" target="_blank" rel="noopener">مشاهده ↗</a></td>
-</tr>{% else %}<tr><td colspan="7" class="table-empty">اثری با این فیلتر پیدا نشد.</td></tr>{% endfor %}
+</tr>{% else %}<tr><td colspan="8" class="table-empty">اثری با این فیلتر پیدا نشد.</td></tr>{% endfor %}
 </tbody></table></div></div>
 
-<div class="admin-panel winners-admin">
+<div class="admin-panel jury-admin" id="jury-section">
+<div class="section-heading">
+<div><span class="eyebrow">ارزیابی هیئت داوران</span><h2>داوری آثار و انتخاب خودکار ۳ اثر برتر</h2><p class="muted">هر داور به هر اثر از ۰ تا ۱۰۰ امتیاز می‌دهد؛ سامانه مجموع امتیازها را محاسبه و مرتب کرده و ۳ اثر برتر را مشخص می‌کند.</p></div>
+</div>
+
+<div class="jury-top3-wrap">
+<h3>🏆 ۳ اثر برتر بر اساس مجموع امتیاز داوران</h3>
+{% if top_three_works %}
+<div class="jury-podium">
+{% for entry in top_three_works %}
+{% set rank = loop.index %}
+<article class="jury-podium-card rank-{{ rank }}">
+<div class="jury-podium-head">
+<span class="jury-rank-badge">{% if rank == 1 %}🥇 رتبه اول{% elif rank == 2 %}🥈 رتبه دوم{% else %}🥉 رتبه سوم{% endif %}</span>
+<strong class="jury-total-pill">جمع امتیاز: {{ entry.total_score_display }}</strong>
+</div>
+<div class="jury-podium-body">
+{% if entry.is_image %}
+<img src="{{ entry.submission.file_path }}" alt="{{ entry.submission.title }}">
+{% elif entry.is_video %}
+<video src="{{ entry.submission.file_path }}" controls preload="metadata"></video>
+{% else %}
+<div class="jury-file-icon">📄</div>
+{% endif %}
+<div>
+<h4>{{ entry.submission.title }}</h4>
+<p>{{ entry.submission.full_name }} · {{ entry.category_title }}</p>
+<small>میانگین: {{ entry.avg_score_display }} از {{ entry.votes_count }} رأی</small>
+<div class="jury-podium-actions">
+<a class="mini-btn" href="{{ entry.submission.file_path }}" target="_blank" rel="noopener">فایل ↗</a>
+{% if not entry.already_winner and entry.submission.status == 'approved' %}
+<button type="button" class="mini-btn select-top-winner-btn" data-submission-id="{{ entry.submission.id }}" data-rank-title="{% if rank == 1 %}رتبه اول{% elif rank == 2 %}رتبه دوم{% else %}رتبه سوم{% endif %}">انتخاب به‌عنوان برگزیده</button>
+{% elif entry.already_winner %}
+<span class="muted">ثبت‌شده در برگزیدگان</span>
+{% endif %}
+</div>
+</div>
+</div>
+</article>
+{% endfor %}
+</div>
+{% else %}
+<div class="jury-empty-podium">هنوز امتیازی توسط داوران ثبت نشده است. پس از ثبت امتیاز در جدول زیر، ۳ اثر برتر به‌صورت خودکار اینجا نمایش داده می‌شوند.</div>
+{% endif %}
+</div>
+
+<details class="referee-manager">
+<summary><span>👥 مدیریت لیست داوران ({{ referees|length }} داور)</span><span class="mini-btn">افزودن / ویرایش</span></summary>
+<div class="referee-manager-body">
+<form class="referee-add-form" method="post" action="/admin/referees/create">
+<input type="hidden" name="csrf" value="{{ csrf_token }}">
+<input name="name" placeholder="نام داور (مثلاً: استاد محمدی)" required maxlength="150">
+<input name="specialty" placeholder="تخصص / محور (اختیاری)" maxlength="150">
+<button class="btn btn-primary" type="submit">افزودن داور</button>
+</form>
+<div class="referee-chips">
+{% for ref in referees %}
+<div class="referee-chip {% if not ref.active %}inactive{% endif %}">
+<div><strong>{{ ref.name }}</strong>{% if ref.specialty %}<small>{{ ref.specialty }}</small>{% endif %}</div>
+<div class="admin-row-actions">
+<form method="post" action="/admin/referees/{{ ref.id }}/toggle"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="mini-btn" type="submit">{{ 'غیرفعال' if ref.active else 'فعال‌سازی' }}</button></form>
+<form method="post" action="/admin/referees/{{ ref.id }}/delete" onsubmit="return confirm('داور و امتیازهای ثبت‌شده او حذف شوند؟')"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="mini-btn danger" type="submit">حذف</button></form>
+</div>
+</div>
+{% endfor %}
+</div>
+</div>
+</details>
+
+<form class="admin-filters jury-filters" method="get" action="/admin#jury-section">
+<input type="hidden" name="q" value="{{ q }}">
+<input type="hidden" name="status" value="{{ status }}">
+<input type="hidden" name="category" value="{{ category }}">
+<select name="jury_category"><option value="all">همه محورها (جدول داوری)</option>{% for c in categories %}<option value="{{ c.slug }}" {% if jury_category == c.slug %}selected{% endif %}>{{ c.title }}</option>{% endfor %}</select>
+<select name="jury_status"><option value="approved" {% if jury_status == 'approved' %}selected{% endif %}>فقط آثار تأییدشده</option><option value="all" {% if jury_status == 'all' %}selected{% endif %}>تأییدشده و در انتظار بررسی</option></select>
+<button class="btn btn-primary" type="submit">اعمال فیلتر داوری</button>
+<a class="btn btn-ghost" href="/admin#jury-section">نمایش همه</a>
+</form>
+
+{% if active_referees %}
+<div class="table-wrap jury-table-wrap">
+<table class="jury-table">
+<thead>
+<tr>
+<th>جایگاه</th>
+<th>اثر و شرکت‌کننده</th>
+<th>محور</th>
+{% for ref in active_referees %}
+<th>{{ ref.name }}<small>۰ تا ۱۰۰</small></th>
+{% endfor %}
+<th>مجموع امتیاز</th>
+<th>میانگین</th>
+<th>ثبت</th>
+</tr>
+</thead>
+<tbody>
+{% for entry in jury_rows %}
+{% set sub = entry.submission %}
+{% set form_id = 'score-form-' ~ sub.id %}
+<tr class="{% if entry.top_rank %}jury-top-row{% endif %}">
+<td>
+{% if entry.top_rank == 1 %}<span class="jury-rank-pill rank-1">🥇 ۱</span>
+{% elif entry.top_rank == 2 %}<span class="jury-rank-pill rank-2">🥈 ۲</span>
+{% elif entry.top_rank == 3 %}<span class="jury-rank-pill rank-3">🥉 ۳</span>
+{% else %}#{{ loop.index }}{% endif %}
+</td>
+<td>
+<div class="jury-work-cell">
+{% if entry.is_image %}<img src="{{ sub.file_path }}" alt="{{ sub.title }}">{% else %}<span class="jury-thumb-icon">{% if entry.is_video %}🎬{% else %}📄{% endif %}</span>{% endif %}
+<div>
+<strong>#{{ sub.id }} — {{ sub.title }}</strong>
+<small>{{ sub.full_name }} · <a href="{{ sub.file_path }}" target="_blank" rel="noopener">مشاهده فایل ↗</a></small>
+</div>
+</div>
+</td>
+<td>{{ entry.category_title }}</td>
+{% for ref in active_referees %}
+<td>
+<input class="jury-score-input" form="{{ form_id }}" type="number" name="score_{{ ref.id }}" min="0" max="100" step="0.5" placeholder="—" value="{{ entry.ref_scores.get(ref.id, '') }}">
+</td>
+{% endfor %}
+<td><strong class="jury-total-cell">{{ entry.total_score_display }}</strong></td>
+<td>{{ entry.avg_score_display }}</td>
+<td>
+<form id="{{ form_id }}" method="post" action="/admin/submissions/{{ sub.id }}/scores">
+<input type="hidden" name="csrf" value="{{ csrf_token }}">
+<button class="mini-btn save-score-btn" type="submit">ذخیره امتیاز</button>
+</form>
+</td>
+</tr>
+{% else %}
+<tr><td colspan="{{ 6 + active_referees|length }}" class="table-empty">اثری برای امتیازدهی در این فیلتر وجود ندارد.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">هیچ داور فعالی تعریف نشده است. از بخش «مدیریت لیست داوران» حداقل یک داور فعال اضافه کنید.</p>
+{% endif %}
+</div>
+
+<div class="admin-panel news-admin" id="news-section">
+<div class="section-heading"><div><span class="eyebrow">اطلاع‌رسانی</span><h2>مدیریت اخبار و اطلاعیه‌های جشنواره</h2><p class="muted">اخبار نمایشگاه شهرستان ملکشاهی، مهلت ارسال و جشن ۲۲ بهمن را اینجا مدیریت کنید.</p></div></div>
+<form class="news-admin-form" method="post" action="/admin/news/create">
+<input type="hidden" name="csrf" value="{{ csrf_token }}">
+<label>عنوان خبر *<input name="title" required maxlength="250" placeholder="مثلاً: زمان افتتاح گالری در ملکشاهی"></label>
+<label>برچسب<input name="badge" maxlength="80" value="اطلاعیه" placeholder="نمایشگاه ملکشاهی"></label>
+<label>تاریخ رویداد<input name="event_date_text" maxlength="120" placeholder="مثلاً: ۱ بهمن ۱۴۰۵"></label>
+<label>مکان<input name="location" maxlength="200" placeholder="مثلاً: شهرستان ملکشاهی"></label>
+<label class="news-span-2">خلاصه خبر<textarea name="summary" rows="2" maxlength="500" placeholder="خلاصه کوتاه برای نمایش در کارت خبر..."></textarea></label>
+<label class="news-span-2">متن کامل خبر<textarea name="content" rows="3" placeholder="متن کامل اطلاعیه..."></textarea></label>
+<label class="checkbox-label"><input type="checkbox" name="is_pinned" value="1"> سنجاق در بالای اخبار</label>
+<button class="btn btn-primary" type="submit">افزودن خبر</button>
+</form>
+<div class="winner-admin-list">
+{% for item in news_items %}
+<details class="winner-admin-row">
+<summary><div><strong>{{ item.title }}</strong><span>{{ item.badge }}{% if item.event_date_text %} · {{ item.event_date_text }}{% endif %}{% if not item.published %} · (مخفی){% endif %}{% if item.is_pinned %} · 📌 سنجاق‌شده{% endif %}</span></div><div class="admin-row-actions"><span class="mini-btn">ویرایش</span></div></summary>
+<form class="winner-edit-form news-edit-form" method="post" action="/admin/news/{{ item.id }}/edit">
+<input type="hidden" name="csrf" value="{{ csrf_token }}">
+<label>عنوان<input name="title" value="{{ item.title }}" required></label>
+<label>برچسب<input name="badge" value="{{ item.badge }}"></label>
+<label>تاریخ رویداد<input name="event_date_text" value="{{ item.event_date_text }}"></label>
+<label>مکان<input name="location" value="{{ item.location }}"></label>
+<label>خلاصه<textarea name="summary" rows="2">{{ item.summary }}</textarea></label>
+<label>متن کامل<textarea name="content" rows="3">{{ item.content }}</textarea></label>
+<label class="checkbox-label"><input type="checkbox" name="is_pinned" value="1" {% if item.is_pinned %}checked{% endif %}> سنجاق‌شده</label>
+<button class="mini-btn" type="submit">ذخیره تغییرات</button>
+</form>
+<div class="admin-row-actions">
+<form method="post" action="/admin/news/{{ item.id }}/toggle"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="mini-btn" type="submit">{{ 'مخفی' if item.published else 'انتشار' }}</button></form>
+<form method="post" action="/admin/news/{{ item.id }}/delete" onsubmit="return confirm('این خبر حذف شود؟')"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="mini-btn danger" type="submit">حذف</button></form>
+</div>
+</details>
+{% else %}<p class="muted">هنوز خبری ثبت نشده است.</p>{% endfor %}
+</div>
+</div>
+
+<div class="admin-panel winners-admin" id="winners-section">
 <div class="section-heading"><div><span class="eyebrow">نتایج</span><h2>انتخاب و مدیریت برگزیدگان</h2><p class="muted">یک اثر تأییدشده را انتخاب کنید؛ نام، محور، عنوان و فایل اثر به‌صورت خودکار از همان ارسال استفاده می‌شود.</p></div></div>
 <form class="winner-admin-form winner-select-form" method="post" action="/admin/winners/create">
 <input type="hidden" name="csrf" value="{{ csrf_token }}">
@@ -37,7 +239,7 @@
 </select>
 </label>
 <label>رتبه / عنوان
-<input name="rank_title" placeholder="نفر اول" required maxlength="100">
+<input name="rank_title" id="winnerRankTitle" placeholder="نفر اول" required maxlength="100">
 </label>
 <label class="winner-desc">توضیحات تکمیلی
 <textarea name="description" id="winnerDescription" rows="3" maxlength="2000" placeholder="در صورت نیاز توضیح متفاوتی برای معرفی برگزیده بنویسید."></textarea>
@@ -92,6 +294,7 @@
   const autoCategory = document.getElementById('winnerAutoCategory');
   const autoTitle = document.getElementById('winnerAutoTitle');
   const description = document.getElementById('winnerDescription');
+  const rankTitle = document.getElementById('winnerRankTitle');
   function update() {
     const option = select.options[select.selectedIndex];
     if (!option || !option.value) {
@@ -118,6 +321,20 @@
     preview.hidden = false;
   }
   select.addEventListener('change', update);
+  document.querySelectorAll('.select-top-winner-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.submissionId;
+      const rank = btn.dataset.rankTitle || '';
+      if (id) {
+        select.value = id;
+        update();
+      }
+      if (rank && rankTitle) {
+        rankTitle.value = rank;
+      }
+      document.getElementById('winners-section')?.scrollIntoView({ behavior: 'smooth' });
+    });
+  });
 })();
 </script>
 {% endblock %}
